@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AYOUB BNINA — V2 DARK TECH INTERACTIVE ENGINE
+   AYOUB BNINA — V2 DARK TECH INTERACTIVE ENGINE (WITH EN ↔ TR I18N)
    - Ambient Interactive Particle Constellation Background
    - Cursor Spotlight Glow & 3D Perspective Tilt HUD Deck
    - Live Sweeping C-UAS Radar Canvas + Live PID Oscilloscope Waveform
@@ -7,10 +7,33 @@
    - Organized Tabbed Workbench, Animated Benchmarks & Teknofest Gallery
    - Hover-to-Play Live Bench Videos + Full HD Lightbox
    - Interactive ⌘K / Ctrl+K Engineer Command Terminal
+   - Instant EN ↔ TR Language Switcher + ?lang=tr / localStorage Persistence
    ========================================================================== */
 
 (() => {
   'use strict';
+
+  const I18N = window.PORTFOLIO_I18N || {};
+
+  function resolveInitialLang() {
+    try {
+      const q = new URLSearchParams(window.location.search).get('lang');
+      if (q && I18N[q.toLowerCase()]) return q.toLowerCase();
+      const saved = localStorage.getItem('portfolio_lang');
+      if (saved && I18N[saved]) return saved;
+    } catch {}
+    return 'en';
+  }
+
+  let currentLang = resolveInitialLang();
+  let activeHilIdx = 0;
+  let activeBenchKey = 'workstation';
+  let activeTfIdx = 0;
+  let earlyExitMode = true;
+  let typeTimerId = null;
+  let radarMouseOn = false;
+
+  const dict = () => I18N[currentLang] || I18N.en;
 
   /* ---------- 1. AMBIENT INTERACTIVE PARTICLE CONSTELLATION ---------- */
   const bg = document.getElementById('bgCanvas');
@@ -108,40 +131,41 @@
 
   /* ---------- 4. CYCLING TYPEWRITER ROLE TICKER ---------- */
   const typeEl = document.getElementById('typewriter');
-  const phrases = [
-    'Zephyr RTOS Upstream Silicon Contributor (NXP MCXA eQDC)',
-    'AeroTrack C-UAS HIL Architect · 130.7 FPS / 2.9 ms BCET',
-    'Team Leader · TEKNOFEST Team OMÜ SUNGUR',
-    'IEEE Sensors Journal Manuscript · Currently Under Review',
-    'STM32 · NXP MCX · FreeRTOS · ThreadX · ROS 2 / micro-ROS'
-  ];
-  if (typeEl) {
+  function startTypewriter(immediate = false) {
+    if (!typeEl) return;
+    if (typeTimerId) clearTimeout(typeTimerId);
+    const phrases = dict().typewriter || [];
+    if (!phrases.length) return;
+
     let pIdx = 0;
     let cIdx = phrases[0].length;
     let deleting = true;
-    setTimeout(function tick() {
+    typeEl.textContent = phrases[0];
+
+    function tick() {
       const target = phrases[pIdx];
       if (!deleting) {
         cIdx++;
         typeEl.textContent = target.slice(0, cIdx);
         if (cIdx === target.length) {
           deleting = true;
-          setTimeout(tick, 2200);
+          typeTimerId = setTimeout(tick, 2200);
           return;
         }
-        setTimeout(tick, 34);
+        typeTimerId = setTimeout(tick, 34);
       } else {
         cIdx--;
         typeEl.textContent = target.slice(0, cIdx);
         if (cIdx === 0) {
           deleting = false;
           pIdx = (pIdx + 1) % phrases.length;
-          setTimeout(tick, 260);
+          typeTimerId = setTimeout(tick, 260);
           return;
         }
-        setTimeout(tick, 18);
+        typeTimerId = setTimeout(tick, 18);
       }
-    }, 2400);
+    }
+    typeTimerId = setTimeout(tick, immediate ? 1900 : 2400);
   }
 
   /* ---------- 5. SCROLL REVEAL + ANIMATED COUNT-UP NUMBERS + NAV ACTIVE ---------- */
@@ -155,12 +179,12 @@
         el.dataset.counted = '1';
         const end = parseFloat(el.dataset.count);
         const dec = parseInt(el.dataset.decimals || '0', 10);
-        const suf = el.dataset.suffix || '';
         const dur = 950;
         const t0 = performance.now();
         function step(now) {
           const p = Math.min(1, (now - t0) / dur);
           const ease = 1 - Math.pow(1 - p, 3);
+          const suf = el.dataset.suffix || '';
           el.textContent = `${(end * ease).toFixed(dec)}${suf}`;
           if (p < 1) requestAnimationFrame(step);
         }
@@ -193,25 +217,30 @@
   const hudLockId = document.getElementById('hudLockId');
   const hudCursor = document.getElementById('hudCursor');
 
-  let earlyExitMode = true;
+  function updateRadarLabels() {
+    const r = dict().radar;
+    if (!r) return;
+    if (modeEarlyBtn) modeEarlyBtn.textContent = r.modeEarlyBtn;
+    if (modeFullBtn) modeFullBtn.textContent = r.modeFullBtn;
+    if (modeEarlyBtn && modeFullBtn) {
+      modeEarlyBtn.classList.toggle('active', earlyExitMode);
+      modeFullBtn.classList.toggle('active', !earlyExitMode);
+    }
+    if (hudModeLabel) hudModeLabel.textContent = earlyExitMode ? r.gateEarly : r.gateFull;
+    if (hudFlops) hudFlops.textContent = earlyExitMode ? r.flopsEarly : r.flopsFull;
+    if (hudFps) hudFps.textContent = earlyExitMode ? r.fpsEarly : r.fpsFull;
+    if (hudLat) hudLat.textContent = earlyExitMode ? r.latEarly : r.latFull;
+    if (hudCursor && !radarMouseOn) hudCursor.textContent = r.cursorIdle;
+  }
+
   if (modeEarlyBtn && modeFullBtn) {
     modeEarlyBtn.addEventListener('click', () => {
       earlyExitMode = true;
-      modeEarlyBtn.classList.add('active');
-      modeFullBtn.classList.remove('active');
-      hudModeLabel.textContent = 'GATE: P3 EARLY-EXIT';
-      hudFlops.textContent = '13.46 GFLOPs (−52%)';
-      hudFps.textContent = '130.7 FPS';
-      hudLat.textContent = 'BCET 2.9 ms';
+      updateRadarLabels();
     });
     modeFullBtn.addEventListener('click', () => {
       earlyExitMode = false;
-      modeFullBtn.classList.add('active');
-      modeEarlyBtn.classList.remove('active');
-      hudModeLabel.textContent = 'GATE: FULL P3/P4/P5';
-      hudFlops.textContent = '28.24 GFLOPs (100%)';
-      hudFps.textContent = '117.9 FPS';
-      hudLat.textContent = 'MEAN 8.5 ms';
+      updateRadarLabels();
     });
   }
 
@@ -226,7 +255,7 @@
       { id: 'TRK-05', r: 0.64, a: 5.2, v: -0.0025, c: 95 }
     ];
     let sweep = 0;
-    let m = { x: 0, y: 0, on: false };
+    let m = { x: 0, y: 0 };
 
     function resizeRadar() {
       const rect = radar.getBoundingClientRect();
@@ -243,13 +272,14 @@
       const rect = radar.getBoundingClientRect();
       m.x = e.clientX - rect.left;
       m.y = e.clientY - rect.top;
-      m.on = true;
+      radarMouseOn = true;
       const az = ((Math.atan2(m.y - rh / 2, m.x - rw / 2) * 180) / Math.PI + 450) % 360;
-      hudCursor.textContent = `AZ ${String(Math.round(az)).padStart(3, '0')}° · TRACKING`;
+      const tr = dict().radar?.cursorTracking || 'TRACKING';
+      if (hudCursor) hudCursor.textContent = `AZ ${String(Math.round(az)).padStart(3, '0')}° · ${tr}`;
     });
     radar.addEventListener('mouseleave', () => {
-      m.on = false;
-      hudCursor.textContent = 'AUTO NWD LOCK';
+      radarMouseOn = false;
+      if (hudCursor) hudCursor.textContent = dict().radar?.cursorAuto || 'AUTO NWD LOCK';
     });
 
     function drawRadar() {
@@ -295,14 +325,15 @@
       });
 
       let lock = pts[3];
-      if (m.on) {
+      if (radarMouseOn) {
         let best = Infinity;
         for (const p of pts) {
           const dist = Math.hypot(p.x - m.x, p.y - m.y);
           if (dist < best) { best = dist; lock = p; }
         }
       }
-      hudLockId.textContent = `LOCK: ${lock.id} [${lock.c}%]`;
+      const lockPrefix = dict().radar?.lockPrefix || 'LOCK';
+      if (hudLockId) hudLockId.textContent = `${lockPrefix}: ${lock.id} [${lock.c}%]`;
 
       for (const p of pts) {
         const isL = p.id === lock.id;
@@ -323,7 +354,7 @@
         }
       }
 
-      if (m.on) {
+      if (radarMouseOn) {
         rctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
         rctx.lineWidth = 1;
         rctx.beginPath();
@@ -346,7 +377,6 @@
       osc.height = oh;
       octx.clearRect(0, 0, ow, oh);
 
-      // Centerline
       octx.strokeStyle = 'rgba(255,255,255,0.08)';
       octx.beginPath();
       octx.moveTo(0, oh / 2);
@@ -354,7 +384,6 @@
       octx.stroke();
 
       phase += 0.045;
-      // Pan velocity wave (cyan)
       octx.strokeStyle = '#38bdf8';
       octx.lineWidth = 1.6;
       octx.beginPath();
@@ -365,7 +394,6 @@
       }
       octx.stroke();
 
-      // Tilt EMA filtered wave (emerald)
       octx.strokeStyle = '#34d399';
       octx.lineWidth = 1.4;
       octx.beginPath();
@@ -396,45 +424,12 @@
   });
 
   /* ---------- 8. INTERACTIVE 4-NODE HIL SIGNAL INSPECTOR ---------- */
-  const hilData = [
-    {
-      title: 'Node 01 · NVIDIA Isaac Sim + ROS 2 Digital Twin',
-      desc: 'Photorealistic Counter-UAS simulation spawning 20 kamikaze drones with physics-based pan-tilt actuation. Bridges synthetic telemetry to AeroTrack, runs EMA smoothing (α = 0.60), and executes asymmetrical PID visual servoing.',
-      tags: ['NVIDIA Isaac Sim', 'ROS 2', 'EMA α=0.60', 'Asymmetrical PID', '85.1% IDF1'],
-      code: `TOPIC: /anti_uav/joint_command\nTYPE : sensor_msgs/msg/JointState\nCTRL : Pan=Velocity | Tilt=Position\nLOOP : 8.35 ms E2E (119.8 FPS)`,
-      url: 'https://github.com/bnina-ayoub/Autonomous-CUAS-HIL',
-      label: 'Autonomous-CUAS-HIL ↗'
-    },
-    {
-      title: 'Node 02 · AeroTrack Dual-Engine TensorRT Perception',
-      desc: 'Edge-optimized UAV swarm tracker built on YOLOX CSP-ECA + ByteTrack with a P3/stride8 Dynamic Spatial Gate. Skips deep P4/P5 compute on clear/confident frames (28.24 → 13.46 GFLOPs) while NWD preserves IDs through swarm crossings.',
-      tags: ['TensorRT FP16', 'P3 Early-Exit', 'NWD Association', '130.7 FPS', '−23.4% Jetson Energy'],
-      code: `EXIT_GATE  : P3/stride8 (α-IoU Head)\nFULL_PATH  : 28.24 GFLOPs (8.5 ms)\nEARLY_EXIT : 13.46 GFLOPs (2.9 ms)\nPAPER      : IEEE Sensors (Under Review)`,
-      url: 'https://github.com/bnina-ayoub/AeroTrack',
-      label: 'AeroTrack Repo ↗'
-    },
-    {
-      title: 'Node 03 · STM32F4 FreeRTOS micro-ROS Gateway',
-      desc: 'Deterministic communication bridge running stm32_subscriber_node on FreeRTOS. Uses OS thread flags and UART DMA (huart1) to offload 8-byte velocity structs without blocking real-time control.',
-      tags: ['STM32F4', 'FreeRTOS', 'micro-ROS Client', 'UART DMA', 'OS Thread Flags'],
-      code: `typedef struct __attribute__((packed)) {\n  float pan_velocity;   // 4 bytes\n  float tilt_velocity;  // 4 bytes\n} joints_t;             // 8-byte DMA\nHAL_UART_Transmit_DMA(&huart1, ...);`,
-      url: 'https://github.com/bnina-ayoub/CUAS-Actuation-STM32',
-      label: 'CUAS-Actuation-STM32 ↗'
-    },
-    {
-      title: 'Node 04 · NXP FRDM-MCXA Zephyr RTOS Actuation Node',
-      desc: 'Physical motor execution node on NXP FRDM silicon running Zephyr RTOS. Receives 8-byte joints_t payloads over flexcomm0_lpuart0 ISR, drives 4:1 pan & 3:1 tilt steppers at 50%-duty PWM, and closes position feedback via the upstreamed NXP eQDC driver.',
-      tags: ['Zephyr RTOS', 'NXP FRDM-MCXA', 'LPUART ISR', '4:1 & 3:1 Gears', 'Upstream eQDC'],
-      code: `f_step = |v| * 254.7 * GEAR_RATIO\nT_pwm  = 1.5 * (1e9 / f_step) ns\nDUTY   = T_pwm / 2  (50% STEP edge)\nUPSTRM : zephyr PR #111927 MERGED`,
-      url: 'https://github.com/bnina-ayoub/CUAS-Gateway-Zephyr',
-      label: 'CUAS-Gateway-Zephyr ↗'
-    }
-  ];
-
   const hilBtns = Array.from(document.querySelectorAll('#hilNodes .hil-chip'));
   const hilInspector = document.getElementById('hilInspector');
   function renderHil(idx) {
-    const d = hilData[idx];
+    activeHilIdx = idx;
+    const list = dict().hil || [];
+    const d = list[idx];
     if (!d || !hilInspector) return;
     hilBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
     hilInspector.innerHTML = `
@@ -450,48 +445,21 @@
     `;
   }
   hilBtns.forEach(b => b.addEventListener('click', () => renderHil(Number(b.dataset.node))));
-  renderHil(0);
 
   /* ---------- 9. BENCHMARK SWITCHER ---------- */
-  const benchData = {
-    workstation: {
-      rows: [
-        ['Baseline', 'IoU', '6.7 ms', '8.5 ms', '117.2', '1983.9 J', false],
-        ['Baseline', 'NWD', '6.4 ms', '8.5 ms', '117.9', '1983.9 J', false],
-        ['Early Exit', 'IoU', '2.9 ms', '7.7 ms', '130.7', '1807.1 J', false],
-        ['AeroTrack', 'NWD', '2.9 ms', '7.7 ms', '130.7', '1821.6 J', true]
-      ],
-      bars: [
-        ['Compute Reduction (28.24 → 13.46 GFLOPs)', '−52.3% FLOPs', 88],
-        ['Best-Case Latency (6.7 → 2.9 ms)', '2.31× Faster', 94],
-        ['Throughput Gain (117.2 → 130.7 FPS)', '+11.5% FPS', 76]
-      ]
-    },
-    jetson: {
-      rows: [
-        ['Baseline', 'IoU', '178.1 ms', '187.9 ms', '5.3', '8924.9 J', false],
-        ['Baseline', 'NWD', '188.5 ms', '199.1 ms', '5.0', '9641.3 J', false],
-        ['Early Exit', 'IoU', '68.6 ms', '157.1 ms', '6.4', '7754.4 J', false],
-        ['AeroTrack', 'NWD', '65.8 ms', '152.6 ms', '6.6', '7389.6 J', true]
-      ],
-      bars: [
-        ['Edge Best-Case Latency (188.5 → 65.8 ms)', '2.86× Faster', 96],
-        ['Total Edge Energy Saved (9641 → 7389 J)', '−23.4% Energy', 84],
-        ['Edge Throughput Gain (5.0 → 6.6 FPS)', '+32.0% FPS', 89]
-      ]
-    }
-  };
-
   const benchTable = document.getElementById('benchTable');
   const benchGains = document.getElementById('benchGains');
   const benchBtns = Array.from(document.querySelectorAll('#benchToggle button'));
 
   function renderBench(key) {
-    const d = benchData[key];
+    activeBenchKey = key;
+    const bench = dict().bench;
+    const d = bench && bench[key];
     if (!d || !benchTable || !benchGains) return;
     benchBtns.forEach(b => b.classList.toggle('active', b.dataset.target === key));
+    const hdrs = bench.headers || ['Arch', 'Dist', 'Min', 'Mean', 'FPS', 'Energy'];
     benchTable.innerHTML = `
-      <thead><tr><th>Arch</th><th>Dist</th><th>Min</th><th>Mean</th><th>FPS</th><th>Energy</th></tr></thead>
+      <thead><tr>${hdrs.map(h => `<th>${h}</th>`).join('')}</tr></thead>
       <tbody>${d.rows.map(r => `<tr class="${r[6] ? 'hl' : ''}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td></tr>`).join('')}</tbody>
     `;
     benchGains.innerHTML = d.bars.map(b => `
@@ -502,7 +470,6 @@
     `).join('');
   }
   benchBtns.forEach(b => b.addEventListener('click', () => renderBench(b.dataset.target)));
-  renderBench('workstation');
 
   /* ---------- 10. TEKNOFEST INTERACTIVE GALLERY SWITCHER ---------- */
   const tfMainPhoto = document.getElementById('tfMainPhoto');
@@ -510,15 +477,30 @@
   const tfMainLabel = document.getElementById('tfMainLabel');
   const tfBtns = Array.from(document.querySelectorAll('#tfSwitcher .switch-card'));
 
-  tfBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      tfBtns.forEach(b => b.classList.toggle('active', b === btn));
-      tfMainImg.src = btn.dataset.img;
-      tfMainLabel.textContent = btn.dataset.label;
-      tfMainPhoto.dataset.lightboxImg = btn.dataset.img;
-      tfMainPhoto.dataset.lightboxTitle = btn.dataset.title;
-      tfMainPhoto.dataset.lightboxCaption = btn.dataset.caption;
+  function renderTfGallery(idx) {
+    activeTfIdx = idx;
+    const items = dict().tfGallery || [];
+    tfBtns.forEach((btn, i) => {
+      const item = items[i];
+      btn.classList.toggle('active', i === idx);
+      if (item) {
+        const t = btn.querySelector('.tf-card-title');
+        const s = btn.querySelector('.tf-card-sub');
+        if (t) t.textContent = item.cardTitle;
+        if (s) s.textContent = item.cardSub;
+      }
     });
+    const cur = items[idx];
+    if (!cur || !tfMainPhoto || !tfMainImg || !tfMainLabel) return;
+    tfMainImg.src = cur.img;
+    tfMainLabel.textContent = cur.label;
+    tfMainPhoto.dataset.lightboxImg = cur.img;
+    tfMainPhoto.dataset.lightboxTitle = cur.title;
+    tfMainPhoto.dataset.lightboxCaption = cur.caption;
+  }
+
+  tfBtns.forEach(btn => {
+    btn.addEventListener('click', () => renderTfGallery(Number(btn.dataset.tfIdx)));
   });
 
   /* ---------- 11. HOVER-TO-PLAY LIVE HARDWARE VIDEOS ---------- */
@@ -560,6 +542,15 @@
   const lbCap = document.getElementById('modalCaption');
   const lbClose = document.getElementById('modalClose');
 
+  function getLightboxMeta(el) {
+    const key = el.dataset.lbKey;
+    const localized = key && dict().lightbox && dict().lightbox[key];
+    return {
+      title: localized ? localized.title : el.dataset.lightboxTitle,
+      caption: localized ? localized.caption : el.dataset.lightboxCaption
+    };
+  }
+
   function openLightbox({ type, src, title, caption }) {
     lbTitle.textContent = title || 'MEDIA';
     lbCap.textContent = caption || '';
@@ -593,83 +584,42 @@
     const vEl = e.target.closest('[data-lightbox-video]');
     if (vEl) {
       e.preventDefault();
-      openLightbox({ type: 'video', src: vEl.dataset.lightboxVideo, title: vEl.dataset.lightboxTitle, caption: vEl.dataset.lightboxCaption });
+      const meta = getLightboxMeta(vEl);
+      openLightbox({ type: 'video', src: vEl.dataset.lightboxVideo, ...meta });
       return;
     }
     const iEl = e.target.closest('[data-lightbox-img]');
     if (iEl) {
       e.preventDefault();
-      openLightbox({ type: 'image', src: iEl.dataset.lightboxImg, title: iEl.dataset.lightboxTitle, caption: iEl.dataset.lightboxCaption });
+      const meta = getLightboxMeta(iEl);
+      openLightbox({ type: 'image', src: iEl.dataset.lightboxImg, ...meta });
     }
   });
   lbClose.addEventListener('click', closeLightbox);
   lbModal.addEventListener('click', e => { if (e.target === lbModal) closeLightbox(); });
 
-  /* ---------- 14. INTERACTIVE ENGINEER TERMINAL (⌘K / CTRL+K) ---------- */
+  /* ---------- 14. TOAST NOTIFICATION ---------- */
+  const toast = document.getElementById('toast');
+  function showToast(msg) {
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2300);
+  }
+  document.getElementById('copyEmailBtn')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('bninayoub.pro@gmail.com');
+      showToast(dict().toast?.copied || '✓ Copied bninayoub.pro@gmail.com');
+    } catch {
+      showToast('bninayoub.pro@gmail.com');
+    }
+  });
+
+  /* ---------- 15. INTERACTIVE ENGINEER TERMINAL (⌘K / CTRL+K) ---------- */
   const cmdModal = document.getElementById('cmdModal');
   const cmdOut = document.getElementById('cmdOutput');
   const cmdInput = document.getElementById('cmdInput');
   const cmdClose = document.getElementById('cmdClose');
-
-  const commands = {
-    help: () => [
-      '<span class="cmd-ok">Available commands:</span>',
-      '  whoami     — Engineer summary, location &amp; languages',
-      '  aerotrack  — Flagship C-UAS HIL architecture &amp; IEEE Sensors paper',
-      '  zephyr     — Upstream Zephyr RTOS NXP MCXA eQDC contribution',
-      '  teknofest  — Active TEKNOFEST Team OMU Sungur mission',
-      '  awards     — National IEEE embedded &amp; EU hackathon podiums',
-      '  stack      — Hardware-to-AI capability layers',
-      '  contact    — Direct email, phone, GitHub &amp; LinkedIn',
-      '  pdf        — Open/download 4-page A4 engineering portfolio PDF',
-      '  clear      — Clear terminal output'
-    ],
-    whoami: () => [
-      '<span class="cmd-ok">AYOUB BNINA</span> // Embedded Robotics &amp; Real-Time Autonomy Engineer',
-      'Base      : Samsun, Türkiye (Türkiye Scholarships / YTB MSc Scholar at OMU)',
-      'Research  : Defended ENSI MSc Research (Sep 2026) · IEEE Sensors (Under Review)',
-      'Languages : Arabic (Native) · French (C2) · English (C1) · Turkish (C1)'
-    ],
-    aerotrack: () => [
-      '<span class="cmd-ok">AEROTRACK C-UAS HIL STACK</span> [4-Node Closed-Loop Visual Servoing]',
-      'Throughput: 130.7 FPS (2.9 ms min) · −52.3% FLOPs (28.24 → 13.46 GFLOPs)',
-      'Jetson    : −23.4% Energy (9641 J → 7389 J) · 8.35 ms HIL · 85.1% IDF1',
-      'Hardware  : Isaac Sim + TensorRT → STM32F4 FreeRTOS DMA → NXP MCXA Zephyr'
-    ],
-    zephyr: () => [
-      '<span class="cmd-ok">THE ZEPHYR PROJECT — UPSTREAM CONTRIBUTOR</span>',
-      'Driver    : NXP MCXA Enhanced Quadrature Decoder (eQDC) Sensor API Wrapper',
-      'Collab    : Co-developed with NXP Semiconductors engineer (MCUXpresso HAL + INPUTMUX)',
-      'PRs       : zephyrproject-rtos/zephyr #111927 (MERGED) &amp; #111977 (FRDM-MCXA156)'
-    ],
-    teknofest: () => [
-      '<span class="cmd-warn">ACTIVE MISSION: TEAM LEADER · TEKNOFEST TEAM OMÜ SUNGUR</span>',
-      'Location  : Ondokuz Mayıs University (Enerji İstasyonu &amp; 3B Üretim Lab)',
-      'Focus     : Leading flight-grade RTOS firmware, HIL verification &amp; onboard perception'
-    ],
-    awards: () => [
-      '<span class="cmd-ok">PODIUM RECORD:</span>',
-      '  1st Place — NRW 6.0 ECPC (STM32 UART/SPI/I2C · STMicroelectronics / ACTIA)',
-      '  2nd Place — NRW 7.0 ECPC 2.0 (1 point behind 1st · IEEE RAS INSAT)',
-      '  Hat-Trick — TWISE Night Challenge (Won 3/5 industry challenges · Horizon Europe)',
-      '  3rd Place — ECPP Embedded Contest · 4th Place — SWAFYTHON (EU4Youth)'
-    ],
-    stack: () => [
-      'L1 Silicon : STM32 (F4/H7/U5), NXP MCXA, ARM Cortex-M, ESP32, Bare-Metal C/C++',
-      'L2 RTOS/Bus: Zephyr RTOS, FreeRTOS, ThreadX, ROS 2/micro-ROS, CAN, UART/SPI/I2C, PLC',
-      'L3 Edge AI : NVIDIA Isaac Sim, TensorRT FP16, Jetson, PyTorch, YOLOX, NWD, MuJoCo'
-    ],
-    contact: () => [
-      'Email    : bninayoub.pro@gmail.com',
-      'Phone    : +90 501 631 10 31',
-      'GitHub   : https://github.com/bnina-ayoub',
-      'LinkedIn : https://www.linkedin.com/in/ayoub-bnina'
-    ],
-    pdf: () => {
-      window.open('Ayoub_Bnina_Engineering_Portfolio.pdf', '_blank');
-      return ['<span class="cmd-ok">✓ Launching Ayoub_Bnina_Engineering_Portfolio.pdf...</span>'];
-    }
-  };
 
   function printLines(lines) {
     lines.forEach(l => {
@@ -688,19 +638,28 @@
       cmdOut.innerHTML = '';
       return;
     }
-    if (commands[cmd]) {
-      printLines(commands[cmd]());
+    if (cmd === 'lang' || cmd === 'lang tr' || cmd === 'lang en') {
+      const target = cmd === 'lang tr' ? 'tr' : cmd === 'lang en' ? 'en' : (currentLang === 'en' ? 'tr' : 'en');
+      applyLanguage(target, { silent: true });
+      printLines([dict().terminal.langHint]);
+      return;
+    }
+    const term = dict().terminal;
+    if (cmd === 'pdf') {
+      window.open('Ayoub_Bnina_Engineering_Portfolio.pdf', '_blank');
+      printLines([term.pdf]);
+      return;
+    }
+    if (Array.isArray(term[cmd])) {
+      printLines(term[cmd]);
     } else {
-      printLines([`<span class="cmd-warn">Unknown command "${cmd}". Type "help" for available commands.</span>`]);
+      printLines([term.unknown(cmd)]);
     }
   }
 
   function openCmd() {
     if (!cmdOut.innerHTML) {
-      printLines([
-        '<span class="cmd-ok">AYOUB BNINA // EMBEDDED ROBOTICS INTERACTIVE SHELL v2.0</span>',
-        'Type <span class="cmd-prompt">help</span> or click a quick command below.'
-      ]);
+      printLines(dict().terminal.welcome);
     }
     cmdModal.classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -737,19 +696,87 @@
     }
   });
 
-  /* ---------- 15. COPY EMAIL TOAST ---------- */
-  const toast = document.getElementById('toast');
-  function showToast(msg) {
-    toast.textContent = msg;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 2300);
-  }
-  document.getElementById('copyEmailBtn')?.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText('bninayoub.pro@gmail.com');
-      showToast('✓ Copied bninayoub.pro@gmail.com');
-    } catch {
-      showToast('bninayoub.pro@gmail.com');
+  /* ---------- 16. MASTER BILINGUAL APPLY FUNCTION (EN ↔ TR) ---------- */
+  const langBtns = Array.from(document.querySelectorAll('#langSwitch button'));
+
+  function applyLanguage(lang, { silent = false } = {}) {
+    if (!I18N[lang]) return;
+    currentLang = lang;
+    try { localStorage.setItem('portfolio_lang', lang); } catch {}
+    document.documentElement.lang = lang;
+
+    const d = dict();
+    if (d.meta) {
+      document.title = d.meta.title;
+      const descMeta = document.querySelector('meta[name="description"]');
+      if (descMeta) descMeta.setAttribute('content', d.meta.description);
     }
+
+    langBtns.forEach(b => {
+      const isAct = b.dataset.lang === lang;
+      b.classList.toggle('active', isAct);
+      b.setAttribute('aria-pressed', String(isAct));
+    });
+
+    if (d.text) {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (Object.prototype.hasOwnProperty.call(d.text, key)) {
+          el.textContent = d.text[key];
+        }
+      });
+    }
+
+    if (d.html) {
+      document.querySelectorAll('[data-i18n-html]').forEach(el => {
+        const key = el.dataset.i18nHtml;
+        if (Object.prototype.hasOwnProperty.call(d.html, key)) {
+          el.innerHTML = d.html[key];
+        }
+      });
+    }
+
+    if (d.placeholders && cmdInput && d.placeholders.cmdInput) {
+      cmdInput.placeholder = d.placeholders.cmdInput;
+    }
+    const openCmdBtn = document.getElementById('openCmdBtn');
+    if (d.titles && openCmdBtn && d.titles.openCmdBtn) {
+      openCmdBtn.title = d.titles.openCmdBtn;
+    }
+
+    // Update dynamic count-up KPI suffix immediately
+    document.querySelectorAll('[data-i18n-suffix="podium"]').forEach(el => {
+      const suf = d.kpis?.podiumSuffix || '× Podium';
+      el.dataset.suffix = suf;
+      if (el.dataset.counted === '1') {
+        el.textContent = `${el.dataset.count}${suf}`;
+      } else {
+        el.textContent = `${el.dataset.count}${suf}`;
+      }
+    });
+
+    startTypewriter(!silent);
+    updateRadarLabels();
+    renderHil(activeHilIdx);
+    renderBench(activeBenchKey);
+    renderTfGallery(activeTfIdx);
+
+    if (cmdOut && !cmdModal.classList.contains('open')) {
+      cmdOut.innerHTML = '';
+    }
+
+    if (!silent && d.toast?.langSwitched) {
+      showToast(d.toast.langSwitched);
+    }
+  }
+
+  langBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.lang;
+      if (target !== currentLang) applyLanguage(target, { silent: false });
+    });
   });
+
+  // Initial render
+  applyLanguage(currentLang, { silent: true });
 })();

@@ -2,7 +2,8 @@
 
 Live interactive avionics-HUD engineering portfolio hosted on GitHub Pages:
 
-- **Live Portfolio:** [https://bnina-ayoub.github.io](https://bnina-ayoub.github.io)
+- **Live Portfolio (English):** [https://bnina-ayoub.github.io](https://bnina-ayoub.github.io)
+- **Live Portfolio (Turkish / Türkçe):** [https://bnina-ayoub.github.io/?lang=tr](https://bnina-ayoub.github.io/?lang=tr)
 - **Downloadable A4 PDF Dossier:** [Ayoub_Bnina_Engineering_Portfolio.pdf](Ayoub_Bnina_Engineering_Portfolio.pdf)
 
 ## Highlights Featured
